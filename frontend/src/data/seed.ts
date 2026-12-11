@@ -13,6 +13,7 @@ import type {
   TaskPriority,
   TaskStatus,
 } from '@/types'
+import { ensureBoard } from '@/utils/board'
 import { isoDay } from '@/utils/format'
 
 const day = (offset: number): string => isoDay(addDays(new Date(), offset))
@@ -211,6 +212,8 @@ function task(seed: TaskSeed): Task {
       : [],
     carriedOverFrom: seed.carried ?? [],
     dependsOn: [],
+    columnId: '', // assigned by ensureBoard()
+    position: 0,
     completedAt: seed.status === 'done' ? stamp(seed.completedOffset ?? -1, 16) : null,
     createdAt: stamp(-14),
   }
@@ -712,12 +715,13 @@ const branchFor = (taskKey: string | null): string =>
   taskKey ? `feature/${taskKey.toLowerCase()}` : 'main'
 
 export function createSeedDatabase(): Database {
-  return {
+  return ensureBoard({
     version: DB_VERSION,
     members,
     projects,
     sprints,
     milestones,
+    boardColumns: [],
     tasks: tasks.map((t) => ({
       ...t,
       dependsOn: (DEPENDENCIES[t.key] ?? []).flatMap((key) =>
@@ -753,5 +757,5 @@ export function createSeedDatabase(): Database {
         githubActivity: true,
       },
     },
-  }
+  })
 }

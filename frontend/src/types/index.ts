@@ -71,6 +71,10 @@ export interface Task {
   carriedOverFrom: ID[]
   /** Ids of tasks that must finish before this one can start. */
   dependsOn: ID[]
+  /** Kanban column the task sits in. `status` always mirrors that column's category. */
+  columnId: ID
+  /** Sort order inside its column (ascending). */
+  position: number
   completedAt: string | null
   createdAt: string
 }
@@ -138,6 +142,15 @@ export interface Notification {
   read: boolean
 }
 
+export interface BoardColumn {
+  id: ID
+  projectId: ID
+  name: string
+  /** Which workflow status tasks in this column count as, for progress, burndown and reports. */
+  category: TaskStatus
+  order: number
+}
+
 export interface Milestone {
   id: ID
   projectId: ID
@@ -151,6 +164,7 @@ export interface Database {
   projects: Project[]
   sprints: Sprint[]
   milestones: Milestone[]
+  boardColumns: BoardColumn[]
   tasks: Task[]
   activity: ActivityEntry[]
   commits: Commit[]

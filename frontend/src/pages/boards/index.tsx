@@ -3,7 +3,7 @@ import { BoardView } from '@/components/tasks/board-view'
 
 export default function BoardsPage() {
   return (
-    <ProjectScopedPage>
+    <ProjectScopedPage fill>
       {(d) => (
         <BoardView
           projectId={d.project.id}

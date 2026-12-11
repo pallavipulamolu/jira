@@ -8,7 +8,7 @@ import { formatDateTime } from '@/utils/format'
 
 const PR_STYLES: Record<PullRequestStatus, { className: string; label: string }> = {
   open: { className: 'bg-status-done/10 text-status-done', label: 'Open' },
-  merged: { className: 'bg-primary/10 text-primary', label: 'Merged' },
+  merged: { className: 'bg-status-progress/10 text-status-progress', label: 'Merged' },
   closed: { className: 'bg-status-critical/10 text-status-critical', label: 'Closed' },
 }
 
@@ -127,7 +127,7 @@ export function PullRequestList({ prs, members }: { prs: PullRequest[]; members:
                         p.status === 'open'
                           ? 'text-status-done'
                           : p.status === 'merged'
-                            ? 'text-primary'
+                            ? 'text-status-progress'
                             : 'text-status-critical',
                       )}
                       aria-hidden="true"
@@ -233,7 +233,7 @@ export function ActivityTimeline({
             : GitPullRequest,
       tone:
         p.status === 'merged'
-          ? 'text-primary'
+          ? 'text-status-progress'
           : p.status === 'closed'
             ? 'text-status-critical'
             : 'text-status-done',

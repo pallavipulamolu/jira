@@ -30,7 +30,7 @@ const axis = { fontSize: 11, fill: C.axis }
 const tooltipStyle = {
   fontSize: 12,
   borderRadius: 8,
-  border: '1px solid #e5e7eb',
+  border: `1px solid ${C.border}`,
   boxShadow: '0 8px 24px -4px rgb(15 20 50 / .18)',
   padding: '6px 10px',
 }
@@ -123,13 +123,13 @@ export function VelocityChart({ data, height }: { data: VelocityPoint[]; height?
         {grid}
         <XAxis dataKey="sprint" tick={axis} tickLine={false} axisLine={false} />
         <YAxis tick={axis} tickLine={false} axisLine={false} allowDecimals={false} />
-        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#f1f2f9' }} />
+        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: C.cursor }} />
         <Legend wrapperStyle={legend} iconType="circle" iconSize={7} />
         <Bar
           dataKey="planned"
           name="Planned"
           fill={C.grid}
-          stroke="#d4d8e6"
+          stroke={C.border}
           radius={[3, 3, 0, 0]}
           maxBarSize={22}
         />
@@ -152,7 +152,7 @@ export function CarryOverChart({ data, height }: { data: VelocityPoint[]; height
         {grid}
         <XAxis dataKey="sprint" tick={axis} tickLine={false} axisLine={false} />
         <YAxis tick={axis} tickLine={false} axisLine={false} allowDecimals={false} />
-        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#f1f2f9' }} />
+        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: C.cursor }} />
         <Bar
           dataKey="carriedOver"
           name="Tasks carried over"
@@ -184,7 +184,7 @@ export function WorkloadChart({ data, height }: { data: WorkloadPoint[]; height?
           width={68}
           interval={0}
         />
-        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#f1f2f9' }} />
+        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: C.cursor }} />
         <Legend wrapperStyle={legend} iconType="circle" iconSize={7} />
         <Bar dataKey="done" name="Done" stackId="a" fill={C.done} />
         <Bar dataKey="review" name="In Review" stackId="a" fill={C.review} />
@@ -206,7 +206,7 @@ export function ActivityChart({ data, height }: { data: DailyActivityPoint[]; he
         {grid}
         <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} />
         <YAxis tick={axis} tickLine={false} axisLine={false} allowDecimals={false} />
-        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#f1f2f9' }} />
+        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: C.cursor }} />
         <Legend wrapperStyle={legend} iconType="circle" iconSize={7} />
         <Bar
           dataKey="commits"
@@ -244,7 +244,7 @@ export function CompletionChart({ data, height }: { data: CompletionPoint[]; hei
           interval={data.length > 7 ? 1 : 0}
         />
         <YAxis tick={axis} tickLine={false} axisLine={false} allowDecimals={false} />
-        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#f1f2f9' }} />
+        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: C.cursor }} />
         <Bar
           dataKey="tasks"
           name="Tasks completed"
@@ -331,7 +331,7 @@ export function ContributionChart({
         {grid}
         <XAxis dataKey="name" tick={axis} tickLine={false} axisLine={false} interval={0} />
         <YAxis tick={axis} tickLine={false} axisLine={false} allowDecimals={false} />
-        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#f1f2f9' }} />
+        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: C.cursor }} />
         <Bar
           dataKey="points"
           name="Points done (7d)"

@@ -1,25 +1,21 @@
-import { CalendarDays, CheckCircle2, Play, Plus, Repeat, X } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Play, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Panel } from '@/components/common/panel'
 import { EmptyState } from '@/components/common/states'
-import { SprintStatusBadge, TaskStatusBadge } from '@/components/common/status-badge'
+import { SprintStatusBadge } from '@/components/common/status-badge'
 import { Toolbar, ToolbarSpacer } from '@/components/common/toolbar'
-import { PriorityIcon } from '@/components/common/priority-icon'
-import { BurndownChart } from '@/components/reports/charts'
-import { PointsPill } from '@/components/tasks/task-meta'
-import { MemberAvatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Select } from '@/components/ui/select'
-import { useAssignTaskToSprint, useStartSprint, useUpdateTask } from '@/hooks/use-data'
+import { useStartSprint } from '@/hooks/use-data'
 import { cn } from '@/lib/utils'
-import type { Member, Sprint, Task, TaskStatus } from '@/types'
-import { buildBurndown } from '@/utils/analytics'
+import type { Member, Sprint, Task } from '@/types'
 import { daysUntil, formatDate } from '@/utils/format'
 import { calcDelivery } from '@/utils/performance'
-import { TASK_STATUSES } from '@/constants'
+import { TaskDrawer } from '@/components/tasks/task-drawer'
+import { useTaskDrawer } from '@/hooks/use-task-drawer'
 import { CompleteSprintDialog } from './complete-sprint-dialog'
+import { NextSprintBacklog } from './next-sprint-backlog'
 import { SprintFormDialog } from './sprint-form-dialog'
 
 interface Props {
@@ -66,17 +62,17 @@ function SprintHistory({
 }) {
   const ordered = [...sprints].sort((a, b) => b.startDate.localeCompare(a.startDate))
   return (
-    <ul className="divide-y">
+    <ul className="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">
       {ordered.map((sprint) => {
         const { planned, completed, rate } = snapshot(sprint, tasks)
         return (
-          <li key={sprint.id}>
+          <li key={sprint.id} className="bg-card">
             <button
               type="button"
               onClick={() => onSelect(sprint.id)}
               aria-current={selectedId === sprint.id}
               className={cn(
-                'w-full px-3 py-2 text-left transition-colors hover:bg-accent/50',
+                'h-full w-full px-3 py-2 text-left transition-colors hover:bg-accent/50',
                 selectedId === sprint.id && 'bg-accent/60',
               )}
             >
@@ -104,138 +100,9 @@ function SprintHistory({
   )
 }
 
-function SprintTasks({
-  sprint,
-  tasks,
-  members,
-  backlog,
-  editable,
-}: {
-  sprint: Sprint
-  tasks: Task[]
-  members: Member[]
-  backlog: Task[]
-  editable: boolean
-}) {
-  const assign = useAssignTaskToSprint()
-  const update = useUpdateTask(true)
-  const inSprint = tasks.filter((t) => t.sprintId === sprint.id)
-  return (
-    <Panel
-      title={`Sprint backlog · ${inSprint.length} tasks`}
-      flush
-      actions={
-        editable &&
-        backlog.length > 0 && (
-          <Select
-            size="sm"
-            aria-label="Add task from backlog"
-            className="w-48"
-            value=""
-            placeholder="Add from backlog…"
-            onValueChange={(taskId) => assign.mutate({ taskId, sprintId: sprint.id })}
-            options={backlog.map((t) => ({ value: t.id, label: `${t.key} · ${t.title}` }))}
-          />
-        )
-      }
-    >
-      {inSprint.length === 0 ? (
-        <EmptyState
-          title="No tasks in this sprint"
-          description={editable ? 'Add tasks from the backlog to plan it.' : undefined}
-          className="m-3"
-        />
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="data-table min-w-[560px]">
-            <thead>
-              <tr>
-                <th>Task</th>
-                <th className="w-8" />
-                <th className="w-24">Assignee</th>
-                <th className="w-32">Status</th>
-                <th className="w-12 text-right">Pts</th>
-                {editable && <th className="w-8" />}
-              </tr>
-            </thead>
-            <tbody>
-              {inSprint.map((task) => (
-                <tr key={task.id}>
-                  <td>
-                    <Link
-                      to={`/projects/${task.projectId}/board?task=${task.id}`}
-                      className="flex items-center gap-2 hover:text-primary"
-                    >
-                      <span className="font-mono text-2xs text-muted-foreground">{task.key}</span>
-                      <span className="truncate">{task.title}</span>
-                      {task.carriedOverFrom.length > 0 && (
-                        <Repeat
-                          className="size-3 shrink-0 text-status-review"
-                          aria-label="Carried over"
-                        />
-                      )}
-                    </Link>
-                  </td>
-                  <td>
-                    <PriorityIcon priority={task.priority} />
-                  </td>
-                  <td>
-                    <div className="flex items-center gap-1.5">
-                      <MemberAvatar
-                        member={members.find((m) => m.id === task.assigneeId)}
-                        className="size-5"
-                      />
-                      <span className="truncate text-xs">
-                        {members
-                          .find((m) => m.id === task.assigneeId)
-                          ?.name.split(' ')
-                          .slice(-1)[0] ?? '—'}
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    {sprint.status === 'completed' ? (
-                      <TaskStatusBadge status={task.status} />
-                    ) : (
-                      <Select
-                        size="sm"
-                        aria-label={`Status of ${task.key}`}
-                        className="w-28"
-                        value={task.status}
-                        onValueChange={(status) =>
-                          update.mutate({ id: task.id, patch: { status: status as TaskStatus } })
-                        }
-                        options={TASK_STATUSES}
-                      />
-                    )}
-                  </td>
-                  <td className="text-right">
-                    <PointsPill points={task.storyPoints} />
-                  </td>
-                  {editable && (
-                    <td>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Remove ${task.key} from sprint`}
-                        onClick={() => assign.mutate({ taskId: task.id, sprintId: null })}
-                      >
-                        <X />
-                      </Button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Panel>
-  )
-}
-
 export function SprintManager({ projectId, sprints, tasks, members }: Props) {
   const start = useStartSprint()
+  const drawer = useTaskDrawer(tasks)
   const ordered = useMemo(
     () => [...sprints].sort((a, b) => b.startDate.localeCompare(a.startDate)),
     [sprints],
@@ -251,7 +118,6 @@ export function SprintManager({ projectId, sprints, tasks, members }: Props) {
   const suggestedStart = last
     ? new Date(new Date(last.endDate).getTime() + 86_400_000).toISOString().slice(0, 10)
     : ''
-  const backlog = tasks.filter((t) => t.sprintId === null && t.status !== 'done')
 
   const createDialog = (
     <SprintFormDialog
@@ -288,7 +154,6 @@ export function SprintManager({ projectId, sprints, tasks, members }: Props) {
     (t) => t.sprintId === selected.id && t.carriedOverFrom.length > 0,
   ).length
   const hasActive = sprints.some((s) => s.status === 'active')
-  const editable = selected.status !== 'completed'
 
   return (
     <div className="space-y-3">
@@ -363,34 +228,27 @@ export function SprintManager({ projectId, sprints, tasks, members }: Props) {
         </div>
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-12">
-        <div className="min-w-0 space-y-3 xl:col-span-8">
-          <SprintTasks
-            sprint={selected}
-            tasks={tasks}
-            members={members}
-            backlog={backlog}
-            editable={editable}
-          />
-          <Panel title="Burndown">
-            {selected.status === 'planned' ? (
-              <p className="py-6 text-center text-xs text-muted-foreground">
-                Burndown starts once the sprint is active.
-              </p>
-            ) : (
-              <BurndownChart data={buildBurndown(selected, tasks)} height={170} />
-            )}
-          </Panel>
-        </div>
-        <Panel className="self-start xl:col-span-4" title="Sprint history" flush>
-          <SprintHistory
-            sprints={sprints}
-            tasks={tasks}
-            selectedId={selected.id}
-            onSelect={setPicked}
-          />
-        </Panel>
-      </div>
+      <NextSprintBacklog
+        sprints={sprints}
+        tasks={tasks}
+        members={members}
+        onOpen={drawer.open}
+        onCreateSprint={() => setCreating(true)}
+      />
+      <Panel title="Sprint history" flush>
+        <SprintHistory
+          sprints={sprints}
+          tasks={tasks}
+          selectedId={selected.id}
+          onSelect={setPicked}
+        />
+      </Panel>
+      <TaskDrawer
+        task={drawer.openTask}
+        onClose={drawer.close}
+        members={members}
+        sprints={sprints}
+      />
       {createDialog}
       <CompleteSprintDialog
         key={completing?.id ?? 'none'}

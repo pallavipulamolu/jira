@@ -1,17 +1,14 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { NavLink, useLocation } from 'react-router-dom'
-import { ProjectMark } from '@/components/common/project-mark'
+import { NavLink } from 'react-router-dom'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useProjects } from '@/hooks/use-data'
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/ui.store'
-import { projectBoardPath } from '@/utils/format'
 import { NAV_ITEMS } from './nav-items'
 
 const linkClass = (isActive: boolean, collapsed: boolean) =>
   cn(
-    'group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white',
-    isActive && 'bg-white/[0.09] text-white',
+    'group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground',
+    isActive && 'bg-primary-soft text-primary hover:bg-primary-soft hover:text-primary',
     collapsed && 'justify-center px-0',
   )
 
@@ -51,10 +48,8 @@ export function SidebarContent({
   collapsed: boolean
   onNavigate?: () => void
 }) {
-  const { pathname } = useLocation()
-  const projects = (useProjects().data ?? []).filter((p) => !p.archived && p.status !== 'completed')
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 py-3">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-3">
       <nav aria-label="Main" className="flex flex-col gap-0.5">
         {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
           <WithTooltip key={to} collapsed={collapsed} label={label}>
@@ -70,9 +65,7 @@ export function SidebarContent({
                   <Icon
                     className={cn(
                       'size-4 shrink-0 transition-colors',
-                      isActive
-                        ? 'text-sidebar-active'
-                        : 'text-sidebar-muted group-hover:text-white',
+                      isActive ? 'text-primary' : 'text-sidebar-muted group-hover:text-foreground',
                     )}
                     aria-hidden="true"
                   />
@@ -83,59 +76,36 @@ export function SidebarContent({
           </WithTooltip>
         ))}
       </nav>
-      {projects.length > 0 && (
-        <nav aria-label="Projects" className="flex flex-col gap-0.5">
-          <p
-            className={cn(
-              'px-2.5 pb-1 text-2xs font-semibold uppercase tracking-wider text-sidebar-muted',
-              collapsed && 'sr-only',
-            )}
-          >
-            Projects
-          </p>
-          {projects.map((project) => {
-            const active =
-              pathname === `/projects/${project.id}` ||
-              pathname.startsWith(`/projects/${project.id}/`)
-            return (
-              <WithTooltip key={project.id} collapsed={collapsed} label={project.name}>
-                <NavLink
-                  to={projectBoardPath(project.id)}
-                  onClick={onNavigate}
-                  aria-current={active ? 'page' : undefined}
-                  className={linkClass(active, collapsed)}
-                >
-                  <ActiveBar active={active} />
-                  <ProjectMark project={project} className="size-5 text-[9px]" />
-                  <span className={cn('truncate', collapsed && 'sr-only')}>{project.name}</span>
-                </NavLink>
-              </WithTooltip>
-            )
-          })}
-        </nav>
-      )}
     </div>
   )
 }
 
+/** Full lockup when expanded, square emblem when collapsed. */
 export function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <div
       className={cn(
-        'flex h-12 shrink-0 items-center gap-2 border-b border-sidebar-border px-3.5 text-white',
+        'flex h-12 shrink-0 items-center border-b border-sidebar-border px-3',
         collapsed && 'justify-center px-0',
       )}
     >
-      <img
-        src="/logo.png"
-        alt=""
-        width={28}
-        height={28}
-        className="size-7 shrink-0 rounded-lg shadow-lift"
-      />
-      <span className={cn('text-base font-semibold tracking-tight', collapsed && 'sr-only')}>
-        DevSuite
-      </span>
+      {collapsed ? (
+        <img
+          src="/logo.png"
+          alt="Koushika Krishna Consultancy"
+          width={32}
+          height={32}
+          className="size-8 shrink-0 rounded-md ring-1 ring-border"
+        />
+      ) : (
+        <img
+          src="/logo-full.png"
+          alt="Koushika Krishna Consultancy"
+          width={176}
+          height={40}
+          className="h-10 w-auto max-w-full rounded-md ring-1 ring-border"
+        />
+      )}
     </div>
   )
 }
@@ -145,7 +115,7 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        'hidden shrink-0 flex-col bg-sidebar transition-[width] duration-300 ease-out lg:flex',
+        'hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-out lg:flex',
         sidebarCollapsed ? 'w-14' : 'w-56',
       )}
     >
@@ -155,7 +125,7 @@ export function Sidebar() {
         type="button"
         onClick={toggleSidebar}
         aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        className="m-2 flex h-8 items-center justify-center gap-2 rounded-md border border-sidebar-border text-xs text-sidebar-muted transition-colors hover:bg-white/[0.06] hover:text-white"
+        className="m-2 flex h-8 items-center justify-center gap-2 rounded-md border border-sidebar-border text-xs text-sidebar-muted transition-colors hover:border-primary/50 hover:bg-primary-soft hover:text-primary"
       >
         {sidebarCollapsed ? (
           <PanelLeftOpen className="size-4" />

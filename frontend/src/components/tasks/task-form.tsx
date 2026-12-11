@@ -7,13 +7,14 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { STORY_POINT_OPTIONS, TASK_PRIORITIES, TASK_STATUSES } from '@/constants'
 import type { TaskInput } from '@/services/tasks.service'
-import type { Member, Sprint, Task, TaskPriority, TaskStatus } from '@/types'
+import type { BoardColumn, Member, Sprint, Task, TaskPriority, TaskStatus } from '@/types'
 
 const schema = z
   .object({
     title: z.string().trim().min(3, 'Title must be at least 3 characters').max(120),
     description: z.string().max(2000),
     status: z.enum(['todo', 'in_progress', 'in_review', 'done']),
+    columnId: z.string(),
     priority: z.enum(['low', 'medium', 'high', 'critical']),
     assigneeId: z.string(),
     storyPoints: z.string(),
@@ -31,11 +32,22 @@ type FormValues = z.infer<typeof schema>
 
 const NONE = 'none'
 
-function toDefaults(task?: Task, sprintId?: string | null): FormValues {
+function toDefaults(
+  task: Task | undefined,
+  sprintId: string | null | undefined,
+  columns: BoardColumn[],
+  columnId: string | undefined,
+): FormValues {
   return {
     title: task?.title ?? '',
     description: task?.description ?? '',
     status: task?.status ?? 'todo',
+    columnId:
+      task?.columnId ??
+      columnId ??
+      columns.find((c) => c.category === 'todo')?.id ??
+      columns[0]?.id ??
+      '',
     priority: task?.priority ?? 'medium',
     assigneeId: task?.assigneeId ?? NONE,
     storyPoints: String(task?.storyPoints ?? 3),
@@ -49,6 +61,9 @@ function toDefaults(task?: Task, sprintId?: string | null): FormValues {
 interface TaskFormProps {
   task?: Task
   defaultSprintId?: string | null
+  /** Project board columns. When given, the form offers a Column field instead of Status. */
+  columns?: BoardColumn[]
+  defaultColumnId?: string
   members: Member[]
   sprints: Sprint[]
   reporterId: string
@@ -61,6 +76,8 @@ interface TaskFormProps {
 export function TaskForm({
   task,
   defaultSprintId,
+  columns = [],
+  defaultColumnId,
   members,
   sprints,
   reporterId,
@@ -76,14 +93,16 @@ export function TaskForm({
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: toDefaults(task, defaultSprintId),
+    defaultValues: toDefaults(task, defaultSprintId, columns, defaultColumnId),
   })
 
-  const submit = (values: FormValues) =>
+  const submit = (values: FormValues) => {
+    const column = columns.find((c) => c.id === values.columnId)
     onSubmit({
       title: values.title.trim(),
       description: values.description,
-      status: values.status as TaskStatus,
+      status: (column?.category ?? values.status) as TaskStatus,
+      ...(column ? { columnId: column.id } : {}),
       priority: values.priority as TaskPriority,
       assigneeId: values.assigneeId === NONE ? null : values.assigneeId,
       reporterId: task?.reporterId ?? reporterId,
@@ -96,6 +115,7 @@ export function TaskForm({
         .map((label) => label.trim())
         .filter(Boolean),
     })
+  }
 
   const sprintOptions = [
     { value: NONE, label: 'Backlog (no sprint)' },
@@ -113,20 +133,37 @@ export function TaskForm({
         <Textarea id="task-description" rows={4} {...register('description')} />
       </FormField>
       <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="Status" htmlFor="task-status">
-          <Controller
-            control={control}
-            name="status"
-            render={({ field }) => (
-              <Select
-                id="task-status"
-                value={field.value}
-                onValueChange={field.onChange}
-                options={TASK_STATUSES}
-              />
-            )}
-          />
-        </FormField>
+        {columns.length > 0 ? (
+          <FormField label="Column" htmlFor="task-column">
+            <Controller
+              control={control}
+              name="columnId"
+              render={({ field }) => (
+                <Select
+                  id="task-column"
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  options={columns.map((c) => ({ value: c.id, label: c.name }))}
+                />
+              )}
+            />
+          </FormField>
+        ) : (
+          <FormField label="Status" htmlFor="task-status">
+            <Controller
+              control={control}
+              name="status"
+              render={({ field }) => (
+                <Select
+                  id="task-status"
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  options={TASK_STATUSES}
+                />
+              )}
+            />
+          </FormField>
+        )}
         <FormField label="Priority" htmlFor="task-priority">
           <Controller
             control={control}

@@ -1,7 +1,8 @@
 import { CalendarClock } from 'lucide-react'
 import { useMemo } from 'react'
-import { NavLink, Outlet, useParams } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { ProjectMark } from '@/components/common/project-mark'
+import { ProjectSwitcher } from '@/components/projects/project-switcher'
 import { ErrorState, PageLoading } from '@/components/common/states'
 import { ProjectStatusBadge } from '@/components/common/status-badge'
 import { AvatarStack } from '@/components/ui/avatar'
@@ -30,6 +31,8 @@ const label = (tab: string) => (tab === 'github' ? 'GitHub' : tab[0].toUpperCase
 
 export default function ProjectDetailsLayout() {
   const { projectId = '' } = useParams()
+  // The board fills the viewport and scrolls per column; every other tab scrolls as a normal page.
+  const isBoard = useLocation().pathname.endsWith('/board')
   const data = useProjectData(projectId)
   const sprintStats = useMemo(
     () =>
@@ -47,12 +50,13 @@ export default function ProjectDetailsLayout() {
   const left = activeSprint ? daysUntil(activeSprint.endDate) : 0
 
   return (
-    <div className="flex min-h-full flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className={cn('flex flex-col gap-3', isBoard ? 'h-full min-h-0' : 'min-h-full')}>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
         <ProjectMark project={project} className="size-8 text-xs" />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-lg font-semibold leading-tight">{project.name}</h1>
+            <ProjectSwitcher currentId={project.id} />
             <ProjectStatusBadge status={project.status} />
             {project.archived && <span className="text-xs text-muted-foreground">Archived</span>}
           </div>
@@ -87,7 +91,7 @@ export default function ProjectDetailsLayout() {
       </div>
       <nav
         aria-label="Project"
-        className="-mx-3 flex gap-0.5 overflow-x-auto border-b px-3 lg:-mx-4 lg:px-4"
+        className="-mx-3 flex shrink-0 gap-0.5 overflow-x-auto border-b px-3 lg:-mx-4 lg:px-4"
       >
         {TABS.map((tab) => (
           <NavLink
@@ -105,7 +109,7 @@ export default function ProjectDetailsLayout() {
           </NavLink>
         ))}
       </nav>
-      <div className="min-w-0 flex-1">
+      <div className={cn('min-w-0 flex-1', isBoard && 'flex min-h-0 flex-col')}>
         <Outlet context={context} />
       </div>
     </div>

@@ -22,7 +22,14 @@ function Content({
 }
 
 /** Global pages (Boards, Sprints, Reports) share this: a compact project picker, then that project's view. */
-export function ProjectScopedPage({ children }: { children: (data: LoadedProject) => ReactNode }) {
+export function ProjectScopedPage({
+  children,
+  fill,
+}: {
+  children: (data: LoadedProject) => ReactNode
+  /** Fill the viewport instead of flowing as a scrolling page (used by the board). */
+  fill?: boolean
+}) {
   const { projects, selected, select } = useSelectedProject()
   if (projects.length === 0)
     return (
@@ -32,8 +39,8 @@ export function ProjectScopedPage({ children }: { children: (data: LoadedProject
       />
     )
   return (
-    <div className="space-y-2.5">
-      <Toolbar>
+    <div className={fill ? 'flex h-full min-h-0 flex-col gap-2.5' : 'space-y-2.5'}>
+      <Toolbar className="shrink-0">
         {selected && <ProjectMark project={selected} />}
         <Select
           size="sm"
@@ -45,9 +52,11 @@ export function ProjectScopedPage({ children }: { children: (data: LoadedProject
         />
       </Toolbar>
       {selected && (
-        <Content key={selected.id} projectId={selected.id}>
-          {children}
-        </Content>
+        <div className={fill ? 'flex min-h-0 flex-1 flex-col' : undefined}>
+          <Content key={selected.id} projectId={selected.id}>
+            {children}
+          </Content>
+        </div>
       )}
     </div>
   )

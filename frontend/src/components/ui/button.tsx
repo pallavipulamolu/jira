@@ -9,14 +9,14 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground shadow-card hover:bg-primary/90 hover:shadow-lift',
+          'bg-primary text-primary-foreground shadow-card hover:bg-primary-dark hover:shadow-lift active:bg-primary-dark',
         destructive:
-          'bg-destructive text-destructive-foreground shadow-card hover:bg-destructive/90',
+          'border border-destructive/40 bg-card text-destructive shadow-card hover:border-destructive hover:bg-destructive hover:text-destructive-foreground',
         outline:
-          'border border-input bg-card shadow-card hover:border-primary/40 hover:bg-accent/50',
+          'border border-input bg-card shadow-card hover:border-primary/50 hover:bg-primary-soft hover:text-primary-dark',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/70',
-        soft: 'bg-accent text-accent-foreground hover:bg-accent/70',
-        ghost: 'text-muted-foreground hover:bg-muted hover:text-foreground',
+        soft: 'bg-accent text-accent-foreground hover:bg-accent/70 hover:text-primary-dark',
+        ghost: 'text-muted-foreground hover:bg-primary-soft hover:text-primary',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

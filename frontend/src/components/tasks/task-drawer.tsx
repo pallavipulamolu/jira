@@ -16,6 +16,7 @@ import {
   useCommits,
   useDeleteTask,
   usePullRequests,
+  useBoardColumns,
   useUpdateTask,
 } from '@/hooks/use-data'
 import type { Member, Sprint, Task } from '@/types'
@@ -152,6 +153,7 @@ interface TaskDrawerProps {
 export function TaskDrawer({ task, onClose, members, sprints }: TaskDrawerProps) {
   const update = useUpdateTask()
   const remove = useDeleteTask()
+  const columns = useBoardColumns(task?.projectId ?? '').data ?? []
   const [confirming, setConfirming] = useState(false)
   const sprintName = sprints.find((s) => s.id === task?.sprintId)?.name
 
@@ -175,8 +177,9 @@ export function TaskDrawer({ task, onClose, members, sprints }: TaskDrawerProps)
           </DialogDescription>
           <div className="space-y-4">
             <TaskForm
-              key={`${task.id}-${task.status}-${task.sprintId}`}
+              key={`${task.id}-${task.columnId}-${task.sprintId}`}
               task={task}
+              columns={columns}
               members={members}
               sprints={sprints}
               reporterId={CURRENT_USER_ID}

@@ -1,6 +1,6 @@
-import { Bell, Command, LogOut, Menu, Search, Settings, User } from 'lucide-react'
+import { Bell, ChevronDown, Command, LogOut, Menu, Search, Settings } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ProjectMark } from '@/components/common/project-mark'
 import { StatusDot } from '@/components/common/status-badge'
 import { MemberAvatar } from '@/components/ui/avatar'
@@ -15,6 +15,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Tooltip } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 import {
   useMarkNotificationsRead,
   useMembers,
@@ -158,7 +160,7 @@ function NotificationsMenu() {
         >
           <Bell className="!size-4" />
           {unread > 0 && (
-            <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-status-critical ring-2 ring-card" />
+            <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary ring-2 ring-card" />
           )}
         </Button>
       </DropdownMenuTrigger>
@@ -196,8 +198,26 @@ function NotificationsMenu() {
   )
 }
 
+function SettingsButton() {
+  const { pathname } = useLocation()
+  const active = pathname === '/settings'
+  return (
+    <Tooltip content="Settings">
+      <Button
+        asChild
+        variant="ghost"
+        size="icon"
+        className={cn('transition-colors', active && 'bg-accent text-accent-foreground')}
+      >
+        <Link to="/settings" aria-label="Settings" aria-current={active ? 'page' : undefined}>
+          <Settings className="!size-4 transition-transform duration-300 hover:rotate-45" />
+        </Link>
+      </Button>
+    </Tooltip>
+  )
+}
+
 function UserMenu() {
-  const navigate = useNavigate()
   const profile = useProfile().data
   const member = useMembers().data?.find((item) => item.id === profile?.memberId)
   return (
@@ -206,23 +226,17 @@ function UserMenu() {
         <button
           type="button"
           aria-label="User menu"
-          className="flex items-center gap-2 rounded-md p-0.5 pr-1.5 transition-colors hover:bg-muted"
+          className="group flex items-center gap-2 rounded-md p-0.5 pr-1.5 transition-colors hover:bg-primary-soft data-[state=open]:bg-primary-soft"
         >
           <MemberAvatar member={member} className="size-7" />
           <span className="hidden text-sm font-medium md:inline">{profile?.displayName}</span>
+          <ChevronDown
+            className="size-3.5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180"
+            aria-hidden="true"
+          />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuLabel>{profile?.email}</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => navigate('/settings')}>
-          <User />
-          Profile
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => navigate('/settings')}>
-          <Settings />
-          Settings
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() =>
             toast.info('Demo mode', 'Authentication is not part of this frontend yet.')
@@ -254,6 +268,7 @@ export function Topbar() {
         <GlobalSearch />
       </div>
       <NotificationsMenu />
+      <SettingsButton />
       <UserMenu />
     </header>
   )

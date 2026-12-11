@@ -18,13 +18,13 @@ export const PROJECT_STATUSES: { value: ProjectStatus; label: string; className:
   { value: 'planning', label: 'Planning', className: 'bg-status-todo/10 text-status-todo' },
   { value: 'active', label: 'Active', className: 'bg-status-done/10 text-status-done' },
   { value: 'on_hold', label: 'On Hold', className: 'bg-status-review/10 text-status-review' },
-  { value: 'completed', label: 'Completed', className: 'bg-primary/10 text-primary' },
+  { value: 'completed', label: 'Completed', className: 'bg-foreground/10 text-foreground/80' },
 ]
 
 export const SPRINT_STATUSES: { value: SprintStatus; label: string; className: string }[] = [
   { value: 'planned', label: 'Planned', className: 'bg-status-todo/10 text-status-todo' },
   { value: 'active', label: 'Active', className: 'bg-status-done/10 text-status-done' },
-  { value: 'completed', label: 'Completed', className: 'bg-primary/10 text-primary' },
+  { value: 'completed', label: 'Completed', className: 'bg-foreground/10 text-foreground/80' },
 ]
 
 export const MEMBER_ROLES: MemberRole[] = [
@@ -91,13 +91,16 @@ export const PRIORITY_ORDER: Record<TaskPriority, number> = {
 
 /** Hex values mirroring the CSS tokens, for charts which cannot read CSS variables. */
 export const CHART_PALETTE = {
-  primary: '#6b46f0',
-  primarySoft: '#b9a6fa',
-  todo: '#94a3b8',
-  progress: '#3b82f6',
-  review: '#f59e0b',
-  done: '#16a34a',
-  critical: '#dc2626',
-  grid: '#e8eaf2',
-  axis: '#6b7280',
+  primary: '#C62828',
+  primaryAccent: '#E53935',
+  primarySoft: '#EF9A9A',
+  todo: '#9CA3AF',
+  progress: '#3B82F6',
+  review: '#F59E0B',
+  done: '#16A34A',
+  critical: '#DC2626',
+  grid: '#E5E5E5',
+  axis: '#6B7280',
+  cursor: '#F3F3F3',
+  border: '#D9D9D9',
 }

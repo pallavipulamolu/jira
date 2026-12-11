@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { Fragment } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useProjects } from '@/hooks/use-data'
-import { NAV_ITEMS } from './nav-items'
+import { PAGE_TITLES } from './nav-items'
 
 const TAB_LABELS: Record<string, string> = {
   overview: 'Overview',
@@ -35,7 +35,7 @@ export function Breadcrumbs() {
     )
     if (parts[2]) crumbs.push({ label: TAB_LABELS[parts[2]] ?? parts[2] })
   } else {
-    crumbs.push({ label: NAV_ITEMS.find((item) => item.to === `/${parts[0]}`)?.label ?? parts[0] })
+    crumbs.push({ label: PAGE_TITLES[parts[0]] ?? parts[0] })
   }
 
   return (

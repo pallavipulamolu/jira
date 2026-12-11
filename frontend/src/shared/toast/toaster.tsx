@@ -2,7 +2,16 @@ import { CheckCircle2, Info, XCircle, X } from 'lucide-react'
 import { useToastStore } from '@/stores/toast.store'
 
 const ICONS = { success: CheckCircle2, error: XCircle, info: Info }
-const COLORS = { success: 'text-success', error: 'text-destructive', info: 'text-primary' }
+const COLORS = {
+  success: 'text-status-done',
+  error: 'text-status-critical',
+  info: 'text-status-progress',
+}
+const BORDERS = {
+  success: 'border-l-status-done',
+  error: 'border-l-status-critical',
+  info: 'border-l-status-progress',
+}
 
 export function Toaster() {
   const { toasts, dismiss } = useToastStore()
@@ -17,7 +26,7 @@ export function Toaster() {
           <div
             key={item.id}
             role="status"
-            className="flex items-start gap-3 rounded-lg border bg-card p-3 shadow-lg"
+            className={`flex items-start gap-3 rounded-lg border border-l-4 bg-card p-3 shadow-pop ${BORDERS[item.variant]}`}
           >
             <Icon className={`mt-0.5 size-4 shrink-0 ${COLORS[item.variant]}`} aria-hidden="true" />
             <div className="min-w-0 flex-1">

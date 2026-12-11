@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { PriorityIcon } from '@/components/common/priority-icon'
-import { TaskStatusBadge } from '@/components/common/status-badge'
+import { PriorityBadge, TaskStatusBadge } from '@/components/common/status-badge'
 import { EmptyState } from '@/components/common/states'
 import { MemberAvatar } from '@/components/ui/avatar'
 import { PRIORITY_ORDER, TASK_STATUSES } from '@/constants'
@@ -9,45 +9,153 @@ import { cn } from '@/lib/utils'
 import type { Member, Sprint, Task } from '@/types'
 import { DueDate, PointsPill } from './task-meta'
 
-type SortKey = 'key' | 'title' | 'status' | 'priority' | 'assignee' | 'sprint' | 'due' | 'points'
+export type SortKey =
+  'key' | 'title' | 'status' | 'priority' | 'assignee' | 'sprint' | 'due' | 'points'
+export type ColumnId =
+  | 'key'
+  | 'title'
+  | 'status'
+  | 'priority'
+  | 'priorityBadge'
+  | 'assignee'
+  | 'sprint'
+  | 'due'
+  | 'points'
+
+export const DEFAULT_COLUMNS: ColumnId[] = [
+  'key',
+  'title',
+  'status',
+  'priority',
+  'assignee',
+  'sprint',
+  'due',
+  'points',
+]
+
+interface Selection {
+  selected: ReadonlySet<string>
+  onChange: (next: Set<string>) => void
+}
 
 interface Props {
   tasks: Task[]
   members: Member[]
   sprints: Sprint[]
   onOpen: (task: Task) => void
-  /** Extra trailing column, e.g. a "Resolve" button. */
-  renderAction?: (task: Task) => React.ReactNode
+  /** Column order. Defaults to the List/Issues layout. */
+  columns?: ColumnId[]
+  /** Adds a leading checkbox column with select-all. */
+  selection?: Selection
+  /** Extra trailing column, e.g. a "Resolve" button or a row menu. */
+  renderAction?: (task: Task) => ReactNode
   actionLabel?: string
+  emptyTitle?: string
+  emptyDescription?: string
 }
 
 type Sort = { key: SortKey; dir: 1 | -1 }
 
+interface ColumnMeta {
+  label: string
+  sort: SortKey
+  className?: string
+  cellClassName?: string
+}
+
+const COLUMN_META: Record<ColumnId, ColumnMeta> = {
+  key: { label: 'ID', sort: 'key', className: 'w-24' },
+  title: { label: 'Title', sort: 'title', cellClassName: 'max-w-0' },
+  status: { label: 'Status', sort: 'status', className: 'w-28' },
+  priority: { label: 'Pri', sort: 'priority', className: 'w-14' },
+  priorityBadge: { label: 'Priority', sort: 'priority', className: 'w-24' },
+  assignee: { label: 'Assignee', sort: 'assignee', className: 'w-36' },
+  sprint: { label: 'Sprint', sort: 'sprint', className: 'w-24' },
+  due: { label: 'Due', sort: 'due', className: 'w-20' },
+  points: {
+    label: 'Pts',
+    sort: 'points',
+    className: 'w-14 text-right',
+    cellClassName: 'text-right',
+  },
+}
+
+interface CellContext {
+  members: Member[]
+  sprints: Sprint[]
+  onOpen: (task: Task) => void
+}
+
+function renderCell(id: ColumnId, t: Task, { members, sprints, onOpen }: CellContext): ReactNode {
+  switch (id) {
+    case 'key':
+      return <span className="font-mono text-2xs text-muted-foreground">{t.key}</span>
+    case 'title':
+      return (
+        <button
+          type="button"
+          onClick={() => onOpen(t)}
+          className={cn(
+            'block w-full truncate text-left font-medium hover:text-primary',
+            t.status === 'done' && 'text-muted-foreground line-through',
+          )}
+        >
+          {t.title}
+        </button>
+      )
+    case 'status':
+      return <TaskStatusBadge status={t.status} />
+    case 'priority':
+      return <PriorityIcon priority={t.priority} />
+    case 'priorityBadge':
+      return <PriorityBadge priority={t.priority} />
+    case 'assignee': {
+      const a = members.find((m) => m.id === t.assigneeId)
+      return (
+        <span className="flex items-center gap-1.5">
+          <MemberAvatar member={a} className="size-5" />
+          <span className="truncate text-xs">{a?.name ?? 'Unassigned'}</span>
+        </span>
+      )
+    }
+    case 'sprint':
+      return (
+        <span className="text-xs text-muted-foreground">
+          {sprints.find((s) => s.id === t.sprintId)?.name ?? 'Backlog'}
+        </span>
+      )
+    case 'due':
+      return <DueDate task={t} />
+    case 'points':
+      return <PointsPill points={t.storyPoints} />
+  }
+}
+
 function SortHead({
-  k,
+  def,
   sort,
   onSort,
-  children,
-  className,
 }: {
-  k: SortKey
+  def: ColumnMeta
   sort: Sort
   onSort: (key: SortKey) => void
-  children: React.ReactNode
-  className?: string
 }) {
+  const active = sort.key === def.sort
   return (
     <th
-      className={className}
-      aria-sort={sort.key === k ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}
+      className={def.className}
+      aria-sort={active ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}
     >
       <button
         type="button"
-        onClick={() => onSort(k)}
-        className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-foreground"
+        onClick={() => onSort(def.sort)}
+        className={cn(
+          'inline-flex items-center gap-1 uppercase tracking-wider hover:text-foreground',
+          def.className?.includes('text-right') && 'flex-row-reverse',
+        )}
       >
-        {children}
-        {sort.key === k ? (
+        {def.label}
+        {active ? (
           sort.dir === 1 ? (
             <ArrowUp className="size-3" />
           ) : (
@@ -61,7 +169,18 @@ function SortHead({
   )
 }
 
-export function TaskTable({ tasks, members, sprints, onOpen, renderAction, actionLabel }: Props) {
+export function TaskTable({
+  tasks,
+  members,
+  sprints,
+  onOpen,
+  columns = DEFAULT_COLUMNS,
+  selection,
+  renderAction,
+  actionLabel,
+  emptyTitle = 'No tasks match',
+  emptyDescription = 'Adjust the filters or create a task.',
+}: Props) {
   const [sort, setSort] = useState<Sort>({ key: 'priority', dir: 1 })
   const onSort = (key: SortKey) =>
     setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : 1 }))
@@ -94,80 +213,75 @@ export function TaskTable({ tasks, members, sprints, onOpen, renderAction, actio
     )
   }, [tasks, sort, members, sprints])
 
-  if (tasks.length === 0)
-    return (
-      <EmptyState
-        title="No tasks match"
-        description="Adjust the filters or create a task."
-        className="m-3"
-      />
-    )
+  const ctx: CellContext = { members, sprints, onOpen }
 
-  const head = (k: SortKey, label: string, className?: string) => (
-    <SortHead k={k} sort={sort} onSort={onSort} className={className}>
-      {label}
-    </SortHead>
-  )
+  if (tasks.length === 0)
+    return <EmptyState title={emptyTitle} description={emptyDescription} className="m-3" />
+
+  const ids = sorted.map((t) => t.id)
+  const selectedCount = selection ? ids.filter((id) => selection.selected.has(id)).length : 0
+  const toggleAll = () => {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    if (selectedCount === ids.length) ids.forEach((id) => next.delete(id))
+    else ids.forEach((id) => next.add(id))
+    selection.onChange(next)
+  }
+  const toggleOne = (id: string) => {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    selection.onChange(next)
+  }
 
   return (
     <div className="overflow-x-auto">
-      <table className="data-table min-w-[760px]">
+      <table className="data-table min-w-[860px]">
         <thead>
           <tr>
-            {head('key', 'Key', 'w-20')}
-            {head('title', 'Title')}
-            {head('status', 'Status', 'w-28')}
-            {head('priority', 'Pri', 'w-14')}
-            {head('assignee', 'Assignee', 'w-32')}
-            {head('sprint', 'Sprint', 'w-24')}
-            {head('due', 'Due', 'w-20')}
-            {head('points', 'Pts', 'w-12 text-right')}
-            {renderAction && <th className="w-24">{actionLabel}</th>}
+            {selection && (
+              <th className="w-9">
+                <input
+                  type="checkbox"
+                  aria-label="Select all tasks"
+                  className="size-3.5 accent-[hsl(var(--primary))]"
+                  checked={selectedCount === ids.length && ids.length > 0}
+                  ref={(el) => {
+                    if (el) el.indeterminate = selectedCount > 0 && selectedCount < ids.length
+                  }}
+                  onChange={toggleAll}
+                />
+              </th>
+            )}
+            {columns.map((id) => (
+              <SortHead key={id} def={COLUMN_META[id]} sort={sort} onSort={onSort} />
+            ))}
+            {renderAction && <th className="w-16 text-right">{actionLabel}</th>}
           </tr>
         </thead>
         <tbody>
-          {sorted.map((task) => {
-            const assignee = members.find((m) => m.id === task.assigneeId)
-            return (
-              <tr key={task.id}>
-                <td className="font-mono text-2xs text-muted-foreground">{task.key}</td>
-                <td className="max-w-0">
-                  <button
-                    type="button"
-                    onClick={() => onOpen(task)}
-                    className={cn(
-                      'block w-full truncate text-left font-medium hover:text-primary',
-                      task.status === 'done' && 'text-muted-foreground line-through',
-                    )}
-                  >
-                    {task.title}
-                  </button>
-                </td>
+          {sorted.map((task) => (
+            <tr key={task.id} className={cn(selection?.selected.has(task.id) && 'bg-accent/50')}>
+              {selection && (
                 <td>
-                  <TaskStatusBadge status={task.status} />
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${task.key}`}
+                    className="size-3.5 accent-[hsl(var(--primary))]"
+                    checked={selection.selected.has(task.id)}
+                    onChange={() => toggleOne(task.id)}
+                  />
                 </td>
-                <td>
-                  <PriorityIcon priority={task.priority} />
+              )}
+              {columns.map((id) => (
+                <td key={id} className={COLUMN_META[id].cellClassName}>
+                  {renderCell(id, task, ctx)}
                 </td>
-                <td>
-                  <span className="flex items-center gap-1.5">
-                    <MemberAvatar member={assignee} className="size-5" />
-                    <span className="truncate text-xs">{assignee?.name ?? 'Unassigned'}</span>
-                  </span>
-                </td>
-                <td className="text-xs text-muted-foreground">
-                  {sprints.find((s) => s.id === task.sprintId)?.name ?? 'Backlog'}
-                </td>
-                <td>
-                  <DueDate task={task} />
-                </td>
-                <td className="text-right">
-                  <PointsPill points={task.storyPoints} />
-                </td>
-                {renderAction && <td>{renderAction(task)}</td>}
-              </tr>
-            )
-          })}
+              ))}
+              {renderAction && <td className="text-right">{renderAction(task)}</td>}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

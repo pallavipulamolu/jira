@@ -9,8 +9,10 @@ import {
 } from '@/services/sprints.service'
 import { githubService } from '@/services/github.service'
 import { workspaceService } from '@/services/workspace.service'
+import { columnsService } from '@/services/columns.service'
+import { moveTaskInList } from '@/utils/board'
 import { toast } from '@/shared/toast'
-import type { MemberRole, NotificationPrefs } from '@/types'
+import type { BoardColumn, ID, MemberRole, NotificationPrefs, Task, TaskStatus } from '@/types'
 
 export const keys = {
   projects: ['projects'] as const,
@@ -18,6 +20,7 @@ export const keys = {
   tasks: (projectId?: string) => ['tasks', projectId ?? 'all'] as const,
   sprints: (projectId?: string) => ['sprints', projectId ?? 'all'] as const,
   members: ['members'] as const,
+  columns: (projectId: string) => ['columns', projectId] as const,
   milestones: (projectId?: string) => ['milestones', projectId ?? 'all'] as const,
   activity: (projectId?: string) => ['activity', projectId ?? 'all'] as const,
   commits: (projectId?: string) => ['commits', projectId ?? 'all'] as const,
@@ -134,6 +137,18 @@ export const useCompleteSprint = () =>
   useAction((input: CompleteSprintInput) => sprintsService.complete(input), {
     success: 'Sprint completed',
   })
+export const useAssignTasksToSprint = () =>
+  useAction(
+    (v: { taskIds: string[]; sprintId: string | null }) =>
+      sprintsService.assignTasks(v.taskIds, v.sprintId),
+    { success: 'Sprint updated' },
+  )
+export const useCarryOverTasks = () =>
+  useAction(
+    (v: { taskIds: string[]; fromSprintId: string; toSprintId: string }) =>
+      sprintsService.carryOver({ ...v, actorId: CURRENT_USER_ID }),
+    { success: 'Tasks carried over' },
+  )
 export const useAssignTaskToSprint = () =>
   useAction(
     (v: { taskId: string; sprintId: string | null }) =>
@@ -159,3 +174,48 @@ export const useMarkNotificationsRead = () =>
   useAction(() => workspaceService.markNotificationsRead())
 export const useResetDemoData = () =>
   useAction(() => workspaceService.resetDemoData(), { success: 'Demo data reset' })
+
+export const useBoardColumns = (projectId: string) =>
+  useQuery({
+    queryKey: keys.columns(projectId),
+    queryFn: () => columnsService.list(projectId),
+    enabled: !!projectId,
+  })
+
+export const useCreateColumn = (projectId: string) =>
+  useAction((v: { name: string; category: TaskStatus }) => columnsService.create(projectId, v), {
+    success: 'Column added',
+  })
+export const useRenameColumn = () =>
+  useAction((v: { id: ID; name: string }) => columnsService.rename(v.id, v.name), {
+    success: 'Column renamed',
+  })
+export const useDeleteColumn = () =>
+  useAction(
+    (v: { id: ID; moveToId: ID | null }) =>
+      columnsService.remove(v.id, v.moveToId, CURRENT_USER_ID),
+    { success: 'Column deleted' },
+  )
+
+/** Drag and drop move/reorder. Updates the cache immediately so the card never snaps back, rolls back on error. */
+export function useMoveTask(projectId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { taskId: ID; columnId: ID; beforeId: ID | null }) =>
+      tasksService.move(v.taskId, v.columnId, v.beforeId, CURRENT_USER_ID),
+    onMutate: async (v) => {
+      await client.cancelQueries({ queryKey: ['tasks'] })
+      const columns = client.getQueryData<BoardColumn[]>(keys.columns(projectId)) ?? []
+      const snapshots = client.getQueriesData<Task[]>({ queryKey: ['tasks'] })
+      snapshots.forEach(([key, data]) => {
+        if (data) client.setQueryData(key, moveTaskInList(data, columns, v))
+      })
+      return { snapshots }
+    },
+    onError: (error: Error, _vars, context) => {
+      context?.snapshots.forEach(([key, data]) => client.setQueryData(key, data))
+      toast.error('Could not move the task', error.message)
+    },
+    onSettled: () => void client.invalidateQueries(),
+  })
+}

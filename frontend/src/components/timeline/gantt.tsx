@@ -250,10 +250,10 @@ export function Gantt({ tasks, sprints, milestones, members, dayWidth, onOpen }:
               return (
                 <div
                   key={m.id}
-                  className="pointer-events-none absolute inset-y-0 border-l border-dashed border-primary/60"
+                  className="pointer-events-none absolute inset-y-0 border-l border-dashed border-foreground/40"
                   style={{ left: x }}
                 >
-                  <span className="absolute -top-px left-1 flex items-center gap-1 whitespace-nowrap rounded bg-primary px-1.5 py-px text-2xs font-medium text-primary-foreground shadow-card">
+                  <span className="absolute -top-px left-1 flex items-center gap-1 whitespace-nowrap rounded bg-foreground px-1.5 py-px text-2xs font-medium text-background shadow-card">
                     <Diamond className="size-2.5" aria-hidden="true" />
                     {m.name}
                   </span>

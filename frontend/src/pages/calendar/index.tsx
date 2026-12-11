@@ -121,7 +121,7 @@ export default function CalendarPage() {
             Active/planned sprint
           </span>
           <span className="flex items-center gap-1">
-            <Diamond className="size-3 text-primary" />
+            <Diamond className="size-3 text-foreground" />
             Milestone
           </span>
         </span>
@@ -166,7 +166,7 @@ export default function CalendarPage() {
                       {it.milestones.map((m) => (
                         <div
                           key={m.id}
-                          className="flex items-center gap-1 truncate rounded bg-primary px-1 py-px text-2xs font-medium text-primary-foreground"
+                          className="flex items-center gap-1 truncate rounded bg-foreground px-1 py-px text-2xs font-medium text-background"
                         >
                           <Flag className="size-2.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">{m.name}</span>

@@ -1,6 +1,6 @@
 import { delay, getDb, nextId, updateDb } from '@/data/mock-db'
-import { TASK_STATUSES } from '@/constants'
-import type { ActivityEntry, Task, TaskPriority, TaskStatus } from '@/types'
+import type { ActivityEntry, Database, ID, Task, TaskPriority, TaskStatus } from '@/types'
+import { columnForStatus, moveTaskInList } from '@/utils/board'
 
 export interface TaskInput {
   title: string
@@ -14,13 +14,13 @@ export interface TaskInput {
   dueDate: string | null
   sprintId: string | null
   labels: string[]
+  /** Kanban column. When present it wins over `status`, which is then derived from the column's category. */
+  columnId?: ID
 }
 
 const now = (): string => new Date().toISOString()
-const statusLabel = (status: TaskStatus): string =>
-  TASK_STATUSES.find((item) => item.value === status)?.label ?? status
 
-function log(db: ReturnType<typeof getDb>, task: Task, actorId: string, message: string): void {
+function log(db: Database, task: Task, actorId: string, message: string): void {
   const entry: ActivityEntry = {
     id: nextId('a'),
     projectId: task.projectId,
@@ -31,6 +31,12 @@ function log(db: ReturnType<typeof getDb>, task: Task, actorId: string, message:
   }
   db.activity.unshift(entry)
 }
+
+const columnsOf = (db: Database, projectId: ID) =>
+  db.boardColumns.filter((c) => c.projectId === projectId)
+/** Position that places a task above everything currently in the column. */
+const topPosition = (db: Database, columnId: ID): number =>
+  Math.min(1, ...db.tasks.filter((t) => t.columnId === columnId).map((t) => t.position)) - 1
 
 export const tasksService = {
   list: (projectId?: string) =>
@@ -44,37 +50,87 @@ export const tasksService = {
       const maxNumber = db.tasks
         .filter((task) => task.projectId === projectId)
         .reduce((max, task) => Math.max(max, Number(task.key.split('-')[1]) || 0), 0)
+      const columns = columnsOf(db, projectId)
+      const column =
+        columns.find((c) => c.id === input.columnId) ?? columnForStatus(columns, input.status)
+      const fields: Omit<TaskInput, 'columnId'> = { ...input }
+      delete (fields as TaskInput).columnId
+      const status = column?.category ?? input.status
       const task: Task = {
-        ...input,
+        ...fields,
+        status,
         id,
         projectId,
         key: `${prefix}-${maxNumber + 1}`,
         comments: [],
         carriedOverFrom: [],
         dependsOn: [],
+        columnId: column?.id ?? '',
+        position: column ? topPosition(db, column.id) : 0,
         createdAt: now(),
-        completedAt: input.status === 'done' ? now() : null,
+        completedAt: status === 'done' ? now() : null,
       }
       db.tasks.push(task)
-      log(db, task, input.reporterId, `created ${task.key}`)
+      log(db, task, input.reporterId, `created ${task.key}${column ? ` in ${column.name}` : ''}`)
     })
     return delay(getDb().tasks.find((task) => task.id === id) as Task)
   },
 
+  /** Keeps `status` and `columnId` consistent whichever of the two a caller changes. */
   update: (id: string, patch: Partial<TaskInput>, actorId: string) => {
     updateDb((db) => {
       const task = db.tasks.find((item) => item.id === id)
       if (!task) return
       const previousStatus = task.status
-      Object.assign(task, patch)
-      if (patch.status && patch.status !== previousStatus) {
-        task.completedAt = patch.status === 'done' ? now() : null
-        log(db, task, actorId, `moved ${task.key} to ${statusLabel(patch.status)}`)
-      } else {
-        log(db, task, actorId, `updated ${task.key}`)
+      const previousColumn = task.columnId
+      const { columnId, ...fields } = patch
+      Object.assign(task, fields)
+
+      const columns = columnsOf(db, task.projectId)
+      const chosen = columnId ? columns.find((c) => c.id === columnId) : undefined
+      if (chosen) {
+        task.columnId = chosen.id
+        task.status = chosen.category
+        if (chosen.id !== previousColumn) task.position = topPosition(db, chosen.id)
+      } else if (patch.status) {
+        const current = columns.find((c) => c.id === task.columnId)
+        if (!current || current.category !== task.status) {
+          const target = columnForStatus(
+            columns.filter((c) => c.category === task.status),
+            task.status,
+          )
+          if (target && target.category === task.status) {
+            task.columnId = target.id
+            task.position = topPosition(db, target.id)
+          }
+        }
       }
+
+      if (task.status !== previousStatus) task.completedAt = task.status === 'done' ? now() : null
+      const column = columns.find((c) => c.id === task.columnId)
+      if (task.columnId !== previousColumn)
+        log(db, task, actorId, `moved ${task.key} to ${column?.name ?? task.status}`)
+      else log(db, task, actorId, `updated ${task.key}`)
     })
     return delay(getDb().tasks.find((task) => task.id === id) as Task)
+  },
+
+  /** Move to a column and/or reorder: inserts before `beforeId`, or at the end when it is null. */
+  move: (taskId: ID, columnId: ID, beforeId: ID | null, actorId: string) => {
+    updateDb((db) => {
+      const task = db.tasks.find((t) => t.id === taskId)
+      if (!task) return
+      const columns = columnsOf(db, task.projectId)
+      const column = columns.find((c) => c.id === columnId)
+      if (!column) return
+      const previousColumn = task.columnId
+      db.tasks = moveTaskInList(db.tasks, columns, { taskId, columnId, beforeId })
+      if (previousColumn !== columnId) {
+        const moved = db.tasks.find((t) => t.id === taskId) as Task
+        log(db, moved, actorId, `moved ${moved.key} to ${column.name}`)
+      }
+    })
+    return delay(true, 40)
   },
 
   remove: (id: string) => {

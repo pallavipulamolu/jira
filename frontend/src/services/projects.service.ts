@@ -1,5 +1,6 @@
 import { delay, getDb, nextId, updateDb } from '@/data/mock-db'
 import type { Project, ProjectStatus } from '@/types'
+import { defaultColumnsFor } from '@/utils/board'
 
 export interface ProjectInput {
   name: string
@@ -22,6 +23,7 @@ export const projectsService = {
     const id = nextId('p')
     updateDb((db) => {
       db.projects.unshift({ ...input, id, archived: false, githubRepo: null })
+      db.boardColumns.push(...defaultColumnsFor(id))
     })
     return delay(getDb().projects.find((item) => item.id === id) as Project)
   },

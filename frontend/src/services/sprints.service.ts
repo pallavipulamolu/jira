@@ -16,6 +16,13 @@ export interface CompleteSprintInput {
   targetSprintId: string | null
 }
 
+export interface CarryOverInput {
+  taskIds: string[]
+  fromSprintId: string
+  toSprintId: string
+  actorId: string
+}
+
 export const sprintsService = {
   list: (projectId?: string) =>
     delay(getDb().sprints.filter((sprint) => (projectId ? sprint.projectId === projectId : true))),
@@ -58,6 +65,42 @@ export const sprintsService = {
     updateDb((db) => {
       const task = db.tasks.find((item) => item.id === taskId)
       if (task) task.sprintId = sprintId
+    })
+    return delay(true)
+  },
+
+  /** Moves several tasks into a sprint (or back to the backlog with null). Task ids and history are untouched. */
+  assignTasks: (taskIds: string[], sprintId: string | null) => {
+    updateDb((db) => {
+      db.tasks.forEach((task) => {
+        if (taskIds.includes(task.id)) task.sprintId = sprintId
+      })
+    })
+    return delay(true)
+  },
+
+  /**
+   * Explicit carry-over of unfinished work. Records the origin sprint on each task and logs it.
+   * Done tasks are skipped and no task's status is ever changed.
+   */
+  carryOver: ({ taskIds, fromSprintId, toSprintId, actorId }: CarryOverInput) => {
+    updateDb((db) => {
+      const from = db.sprints.find((s) => s.id === fromSprintId)
+      const to = db.sprints.find((s) => s.id === toSprintId)
+      db.tasks.forEach((task) => {
+        if (!taskIds.includes(task.id) || task.status === 'done') return
+        task.sprintId = toSprintId
+        if (!task.carriedOverFrom.includes(fromSprintId))
+          task.carriedOverFrom = [...task.carriedOverFrom, fromSprintId]
+        db.activity.unshift({
+          id: nextId('a'),
+          projectId: task.projectId,
+          taskId: task.id,
+          actorId,
+          message: `carried ${task.key} over from ${from?.name ?? 'a previous sprint'} to ${to?.name ?? 'the next sprint'}`,
+          createdAt: new Date().toISOString(),
+        })
+      })
     })
     return delay(true)
   },

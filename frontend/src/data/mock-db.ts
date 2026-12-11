@@ -1,5 +1,6 @@
 import { DB_VERSION, STORAGE_KEY } from '@/constants'
 import type { Database } from '@/types'
+import { ensureBoard } from '@/utils/board'
 import { createSeedDatabase } from './seed'
 
 let cache: Database | null = null
@@ -9,7 +10,7 @@ function load(): Database {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Database
-      if (parsed.version === DB_VERSION) return parsed
+      if (parsed.version === DB_VERSION) return ensureBoard(parsed)
     }
   } catch {
     // Corrupt or unavailable storage: fall back to seed data.

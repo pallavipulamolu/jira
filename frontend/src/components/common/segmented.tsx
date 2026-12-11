@@ -33,7 +33,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(v)}
           className={cn(
             'inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium text-muted-foreground transition-all hover:text-foreground',
-            value === v && 'bg-card text-foreground shadow-card',
+            value === v && 'bg-card font-semibold text-primary shadow-card ring-1 ring-primary/20',
           )}
         >
           {Icon && <Icon className="size-3.5" aria-hidden="true" />}

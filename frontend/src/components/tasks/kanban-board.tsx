@@ -1,165 +1,162 @@
 import {
+  closestCorners,
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
-  useDraggable,
-  useDroppable,
+  MouseSensor,
+  pointerWithin,
+  TouchSensor,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
+  type DragOverEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import { useState } from 'react'
+import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '@/components/common/states'
-import { STATUS_META, TASK_STATUSES } from '@/constants'
-import { cn } from '@/lib/utils'
-import type { Member, Task, TaskStatus } from '@/types'
-import { QuickAdd } from './quick-add'
+import type { BoardColumn, Member, Task } from '@/types'
+import { sortByPosition } from '@/utils/board'
+import { INTRO_TOTAL_MS, KanbanColumn } from './kanban-column'
 import { TaskCard } from './task-card'
 
-function DraggableCard({
-  task,
-  assignee,
-  onOpen,
-}: {
-  task: Task
-  assignee?: Member
-  onOpen: (task: Task) => void
-}) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id })
-  return (
-    <div
-      ref={setNodeRef}
-      {...attributes}
-      {...listeners}
-      role="button"
-      aria-label={`Open ${task.key}: ${task.title}`}
-      onClick={() => onOpen(task)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') onOpen(task)
-      }}
-      className={cn(
-        'cursor-grab touch-none rounded-md active:cursor-grabbing',
-        isDragging && 'opacity-30',
-      )}
-    >
-      <TaskCard task={task} assignee={assignee} />
-    </div>
-  )
-}
+const prefersReducedMotion = (): boolean =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-interface ColumnProps {
-  status: TaskStatus
-  tasks: Task[]
-  members: Member[]
-  onOpen: (task: Task) => void
-  onQuickAdd: (status: TaskStatus, title: string) => void
-}
-
-function Column({ status, tasks, members, onOpen, onQuickAdd }: ColumnProps) {
-  const { setNodeRef, isOver } = useDroppable({ id: status })
-  const meta = STATUS_META[status]
-  const points = tasks.reduce((total, task) => total + task.storyPoints, 0)
-  return (
-    <section
-      aria-label={meta.label}
-      className={cn(
-        'flex min-w-0 flex-col rounded-lg bg-surface-sunken p-1.5 transition-colors',
-        isOver && 'bg-accent ring-2 ring-primary/40',
-      )}
-    >
-      <header className="mb-1.5 flex items-center gap-1.5 px-1.5 pt-0.5">
-        <span className={cn('size-2 rounded-full', meta.dot)} aria-hidden="true" />
-        <h3 className="text-sm font-semibold">{meta.label}</h3>
-        <span className="tabular rounded-full bg-card px-1.5 text-2xs font-semibold text-muted-foreground shadow-card">
-          {tasks.length}
-        </span>
-        <span className="tabular ml-auto text-2xs text-muted-foreground">{points} pts</span>
-      </header>
-      <div ref={setNodeRef} className="flex min-h-20 flex-1 flex-col gap-1.5">
-        {tasks.map((task) => (
-          <DraggableCard
-            key={task.id}
-            task={task}
-            assignee={members.find((m) => m.id === task.assigneeId)}
-            onOpen={onOpen}
-          />
-        ))}
-        {tasks.length === 0 && (
-          <p className="rounded-md border border-dashed py-4 text-center text-2xs text-muted-foreground">
-            Drop tasks here
-          </p>
-        )}
-      </div>
-      <div className="mt-1.5">
-        <QuickAdd label={meta.label} onCreate={(title) => onQuickAdd(status, title)} />
-      </div>
-    </section>
-  )
+/** Prefer a card under the pointer (to reorder); fall back to the column it is over, then nearest corners. */
+const collisions: CollisionDetection = (args) => {
+  const within = pointerWithin(args)
+  const cards = within.filter((hit) => !String(hit.id).startsWith('col:'))
+  if (cards.length > 0) return cards
+  return within.length > 0 ? within : closestCorners(args)
 }
 
 interface KanbanBoardProps {
+  columns: BoardColumn[]
+  /** Tasks to show (already filtered). */
   tasks: Task[]
-  /** Unfiltered count, so an empty filter result still shows the columns. */
   members: Member[]
-  onMove: (task: Task, status: TaskStatus) => void
+  /** Insert before `beforeId`, or at the end of the column when null. */
+  onMove: (taskId: string, columnId: string, beforeId: string | null) => void
   onOpen: (task: Task) => void
-  onQuickAdd: (status: TaskStatus, title: string) => void
-  /** True when the current scope has tasks but filters hid them all. */
+  onAddTask: (columnId: string) => void
+  onRenameColumn: (column: BoardColumn) => void
+  onDeleteColumn: (column: BoardColumn) => void
+  /** True when the scope has tasks but the filters hid them all. */
   filtered?: boolean
 }
 
 export function KanbanBoard({
+  columns,
   tasks,
   members,
   onMove,
   onOpen,
-  onQuickAdd,
+  onAddTask,
+  onRenameColumn,
+  onDeleteColumn,
   filtered,
 }: KanbanBoardProps) {
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [overColumn, setOverColumn] = useState<string | null>(null)
+  // The entrance animation runs once, when the board mounts. Later moves and filters never replay it.
+  const [intro, setIntro] = useState(() => !prefersReducedMotion())
+  const introOnMount = useRef(intro)
+  const columnCountOnMount = useRef(columns.length)
+  useEffect(() => {
+    if (!introOnMount.current) return
+    const timer = setTimeout(() => setIntro(false), INTRO_TOTAL_MS(columnCountOnMount.current))
+    return () => clearTimeout(timer)
+  }, [])
+
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // A short press-and-hold starts a drag on touch, so swiping still scrolls the column.
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
+
+  const byColumn = useMemo(() => {
+    const map = new Map<string, Task[]>()
+    columns.forEach((c) => map.set(c.id, []))
+    sortByPosition(tasks).forEach((t) => map.get(t.columnId)?.push(t))
+    return map
+  }, [columns, tasks])
   const active = tasks.find((task) => task.id === activeId)
 
+  const columnOf = (overId: string): string | undefined =>
+    overId.startsWith('col:') ? overId.slice(4) : tasks.find((t) => t.id === overId)?.columnId
+
   const handleStart = (event: DragStartEvent) => setActiveId(String(event.active.id))
-  const handleEnd = (event: DragEndEvent) => {
+  const handleOver = (event: DragOverEvent) =>
+    setOverColumn(event.over ? (columnOf(String(event.over.id)) ?? null) : null)
+  const reset = () => {
     setActiveId(null)
-    const task = tasks.find((item) => item.id === event.active.id)
-    const target = event.over?.id as TaskStatus | undefined
-    if (task && target && target !== task.status) onMove(task, target)
+    setOverColumn(null)
+  }
+
+  const handleEnd = (event: DragEndEvent) => {
+    reset()
+    const dragged = tasks.find((t) => t.id === event.active.id)
+    if (!dragged || !event.over) return
+    const overId = String(event.over.id)
+    const columnId = columnOf(overId)
+    if (!columnId) return
+    const list = byColumn.get(columnId) ?? []
+    const sameColumn = dragged.columnId === columnId
+
+    let beforeId: string | null = null
+    if (!overId.startsWith('col:')) {
+      const overIndex = list.findIndex((t) => t.id === overId)
+      const fromIndex = list.findIndex((t) => t.id === dragged.id)
+      if (sameColumn && fromIndex === overIndex) return
+      // Dragging down within a column lands after the hovered card; every other case lands before it.
+      beforeId = sameColumn && fromIndex < overIndex ? (list[overIndex + 1]?.id ?? null) : overId
+    }
+    if (sameColumn) {
+      const fromIndex = list.findIndex((t) => t.id === dragged.id)
+      const nextSibling = list[fromIndex + 1]?.id ?? null
+      if (beforeId === nextSibling) return // dropped where it already is
+    }
+    onMove(dragged.id, columnId, beforeId)
   }
 
   return (
     <DndContext
       sensors={sensors}
+      collisionDetection={collisions}
       onDragStart={handleStart}
+      onDragOver={handleOver}
       onDragEnd={handleEnd}
-      onDragCancel={() => setActiveId(null)}
+      onDragCancel={reset}
     >
       {tasks.length === 0 && (
         <EmptyState
           title={filtered ? 'No tasks match' : 'No tasks here yet'}
           description={
             filtered
-              ? 'Adjust the filters, or add a task in any column below.'
-              : 'Add a task in any column below, or create one from the toolbar.'
+              ? 'Adjust the filters, or add a task with Add Task in any column.'
+              : 'Use Add Task at the top of any column to create one.'
           }
-          className="mb-2 py-4"
+          className="mb-2 shrink-0 py-4"
         />
       )}
-      <div className="grid min-h-[min(560px,calc(100vh-16rem))] grid-cols-[repeat(4,minmax(236px,1fr))] gap-2.5 overflow-x-auto pb-1">
-        {TASK_STATUSES.map(({ value }) => (
-          <Column
-            key={value}
-            status={value}
+      {/* Horizontal scroll lives here; vertical scroll lives inside each column. */}
+      <div className="flex min-h-[320px] min-w-0 flex-1 gap-2.5 overflow-x-auto overflow-y-hidden pb-1">
+        {columns.map((column, index) => (
+          <KanbanColumn
+            key={column.id}
+            column={column}
+            index={index}
+            tasks={byColumn.get(column.id) ?? []}
             members={members}
+            intro={intro}
+            highlighted={overColumn === column.id && !!activeId}
             onOpen={onOpen}
-            onQuickAdd={onQuickAdd}
-            tasks={tasks.filter((task) => task.status === value)}
+            onAddTask={onAddTask}
+            onRename={onRenameColumn}
+            onDelete={onDeleteColumn}
           />
         ))}
       </div>
