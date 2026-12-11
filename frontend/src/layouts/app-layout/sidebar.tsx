@@ -126,9 +126,13 @@ export function Brand({ collapsed }: { collapsed: boolean }) {
         collapsed && 'justify-center px-0',
       )}
     >
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-violet-400 text-sm font-bold shadow-lift">
-        D
-      </span>
+      <img
+        src="/logo.png"
+        alt=""
+        width={28}
+        height={28}
+        className="size-7 shrink-0 rounded-lg shadow-lift"
+      />
       <span className={cn('text-base font-semibold tracking-tight', collapsed && 'sr-only')}>
         DevSuite
       </span>
